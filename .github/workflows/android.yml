@@ -27,19 +27,29 @@ jobs:
       - name: Get the code
         uses: actions/checkout@v4
 
-      - name: Check the project files are in the right place
+      - name: Find the project files (works even if they are inside another folder)
         run: |
-          if [ ! -f settings.gradle.kts ] || [ ! -f app/build.gradle.kts ]; then
+          MARK="app/src/main/java/com/broraa/messenger/AppGraph.kt"
+          FOUND=$(find . -maxdepth 12 -path ./.git -prune -o -type f -path "*/$MARK" -print | head -1)
+          if [ -z "$FOUND" ]; then
             {
-              echo "## ❌ The project files are not in the right place"
+              echo "## ❌ The BroRaa project files were not found in this repository"
               echo ""
-              echo "The files **settings.gradle.kts** and the folder **app** must be in the MAIN folder of the repository (not inside another folder)."
-              echo "This is what the repository looks like right now:"
+              echo "Upload everything from the unzipped BroRaa-Native folder (the folder **app**, the file **settings.gradle.kts** and the others). This is what the repository contains right now:"
               echo '```'
-              ls -la
+              find . -maxdepth 3 -path ./.git -prune -o -print | head -80
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
-            echo "::error::settings.gradle.kts or app/build.gradle.kts not found in the main folder"
+            echo "::error::The BroRaa project files were not found. See the Summary of this run."
+            exit 1
+          fi
+          DIR="${FOUND%/$MARK}"
+          if [ "$DIR" != "." ]; then
+            echo "The project is inside the folder '$DIR'. Moving it up for this build only."
+            cp -a "$DIR"/. ./
+          fi
+          if [ ! -f settings.gradle.kts ] || [ ! -f app/build.gradle.kts ]; then
+            echo "::error::settings.gradle.kts or app/build.gradle.kts is missing"
             exit 1
           fi
           echo "Project files found."
